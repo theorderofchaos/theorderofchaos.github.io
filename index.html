@@ -54,11 +54,13 @@ a:focus-visible,button:focus-visible{outline:3px solid #0b0b0b;outline-offset:3p
 .night .axis button{border:0;min-height:44px;color:#bdbdbd;padding:0 12px}
 .pick{display:flex;flex-wrap:wrap}
 .pick button+button{margin-left:-1px}
-.pick button[aria-pressed=true]{background:#fff;color:#000}
+#bFrame{background:#fff;color:#000}
 .under{display:flex;flex-wrap:wrap;justify-content:space-between;align-items:flex-start;gap:24px 64px;padding-top:16px;font-size:18px}
-.under p{margin:0;flex:1 1 360px;max-width:600px;font-size:21px;line-height:1.4}
+.said{flex:1 1 420px;max-width:680px;min-height:5.4em}
+.said p{margin:0;font-weight:500;font-size:clamp(24px,2.5vw,34px);line-height:1.15;letter-spacing:-.01em;text-wrap:balance}
+.said #topic{margin-top:10px;font-weight:400;font-size:17px;letter-spacing:0;color:#bdbdbd}
 .small{display:block;width:100%;aspect-ratio:3/2;border-bottom:1px solid #0b0b0b}
-@media(max-width:760px){.night{padding:0 20px 32px}.under p{font-size:19px}}
+@media(max-width:760px){.night{padding:0 20px 32px}}
 </style>
 </head>
 <body>
@@ -70,11 +72,11 @@ a:focus-visible,button:focus-visible{outline:3px solid #0b0b0b;outline-offset:3p
 <nav aria-label="Main"><a href="#frames">Frames</a><a href="#about">About</a></nav>
 </header>
 <h1>The Order of Chaos</h1>
-<div class="field"><canvas id="field" role="img" aria-label="Nine hundred letters. Read in sequence they look like noise. Placed against the previous value they form one arch and spell a sentence."></canvas></div>
-<div class="axis"><span id="axisA">Previous value: 0</span><button type="button" id="bPause" aria-pressed="false">Pause</button><span id="axisB">Previous value: 1</span></div>
+<div class="field"><canvas id="field" role="img" aria-label="Nine hundred letters that look like noise. When the frame changes they form arches and spell a short sentence, which is also written below."></canvas></div>
+<div class="axis"><span id="axisA">One step back</span><button type="button" id="bPause" aria-pressed="false">Pause</button><span id="axisB">900 values</span></div>
 <div class="under">
-<div role="group" aria-label="Choose a frame" class="pick"><button type="button" id="bSeq" aria-pressed="false">In sequence</button><button type="button" id="bArch" aria-pressed="true">Against the previous value</button></div>
-<p>Nine hundred values, each one a letter. No letter moves up or down. Only the light falls. Change the frame, and the noise begins to read.</p>
+<div class="pick"><button type="button" id="bNoise">Noise</button><button type="button" id="bFrame">Change the frame</button></div>
+<div class="said"><p id="said">A frame is legitimate when what it reveals survives a change of frame.</p><p id="topic">Architecture</p></div>
 </div>
 </div>
 
@@ -164,54 +166,115 @@ small('grain',34,38,40,()=>true),
 small('limit',10,12,13,(x,y,g)=>y<limit(g),(c,g,w)=>{line(c);c.beginPath();c.moveTo(0,limit(g)*g.ch);c.lineTo(w,limit(g)*g.ch);c.stroke()})
 ];
 
-// The field.
+// Fragments from the research, one for each time the frame changes.
+const SAID=[
+['Architecture','A frame is legitimate when what it reveals survives a change of frame.'],
+['Neuroscience','To imagine is to build a room that does not exist yet.'],
+['Memory','What we remember builds what we can imagine.'],
+['Drawing','The drawing answers with something nobody put there.'],
+['Biology','No ant knows the order of the colony.'],
+['Physics','Far from balance, a flow can build order.'],
+['Mathematics','Not everything is chaotic, and there is a theorem for it.'],
+['Anthropology','Disorder is what the classification leaves outside.'],
+['The city','The order of a city is made of many small decisions.'],
+['Etymology','Before it was disorder, chaos was an opening.'],
+['Information','Pure noise cannot be said in fewer words.'],
+['Cybernetics','Whoever observes is already inside.'],
+['Literature','The same book in another order is another book.'],
+['Design','Design gives order to something that does not exist yet.'],
+['Perception','A threshold is the place where we say something changes.'],
+['Architecture','Architecture decides before it knows.']
+];
+// Words hidden in the falling light.
+const HIDDEN='FRAME THRESHOLD NOISE PATTERN MEMORY SCENE HAND DOUBT COLONY CITY PATH KHAOS OPENING ORDER NEURON HIPPOCAMPUS PERCEPTION RHYTHM ENTROPY FRACTAL SYNERGY EMERGENCE OBSERVER VOID LIGHT BODY SPACE SCALE GRAIN EDGE ISLAND ERROR CHANCE ENCUADRE UMBRAL CAOS ORDEN ABERTURA MEMORIA ESPACIO FRANJA AZAR'.split(' ');
+const STEPS=['One step back','Two steps back','Three steps back'];
+
+// The same heights, placed against the value one, two or three steps before.
+const LAG=[X,[],[]];
+{const back=[];let x=0.2137;for(let i=0;i<40;i++){back.push(x);x=3.99*x*(1-x)}
+const all=back.concat(X);for(let k=1;k<3;k++)for(let i=0;i<N;i++)LAG[k].push(all[40+i-k])}
+const curve=(x,k)=>{for(let i=0;i<=k;i++)x=3.99*x*(1-x);return x};
+
 const canvas=$('field');
-let v=null,g=null,noise=[],words=new Map(),light=null,glyph=null,row=[];
-let t=calm.matches?1:0,to=t,move=null,settled=calm.matches?-1e4:0,clock=0,last=0,raf=0,seen=true,paused=false,timer=0;
+let v=null,g=null,noise=[],words=new Map(),light=null,glyph=null,row=[],lag=0,phrase=RULE,now0=-1;
+let t=calm.matches?1:0,move=null,settled=calm.matches?-1e4:0,clock=0,last=0,raf=0,seen=true,paused=false,wait=2.8,hold=false,quick=false;
+
+const pick=()=>{
+let before=now0;try{if(before<0)before=Number(localStorage.getItem('last-fragment')??-1)}catch{}
+do now0=Math.floor(Math.random()*SAID.length);while(now0===before);
+try{localStorage.setItem('last-fragment',now0)}catch{}
+const r=Math.random();lag=r<.5?0:r<.8?1:2;
+phrase=SAID[now0][1].toUpperCase().replace(/[^A-Z ]/g,'')+'  ';
+spell();
+};
+const show=()=>{$('said').textContent=SAID[now0][1];$('topic').textContent=SAID[now0][0];$('axisA').textContent=STEPS[lag]};
+const spell=()=>{
+if(!g)return;
+const cells=new Set();for(let i=0;i<N;i++)cells.add(colOf(LAG[lag][i],g)*1000+row[i]);
+const list=[...cells].map((k)=>[Math.floor(k/1000),k%1000]);
+const up=(c)=>curve((c+.75)/g.cols,lag)>curve((c+.25)/g.cols,lag);
+list.sort((a,b)=>a[0]-b[0]||(up(a[0])?b[1]-a[1]:a[1]-b[1]));
+const L=phrase.length,mid=Math.floor(list.length/2),shift=((Math.floor(L/2)-mid)%L+L)%L;
+words=new Map(list.map(([x,y],i)=>[y*g.cols+x,phrase[(i+shift)%L]]));
+};
 const layout=()=>{
 v=fit(canvas);const narrow=v.w<600;g=grid(v.w,v.h,narrow?11:15,narrow?14:19);
 v.c.font='500 '+(narrow?14:19)+'px '+FONT;
-light=new Float32Array(g.cols*g.rows);glyph=new Uint8Array(g.cols*g.rows);
+light=new Float32Array(g.cols*g.rows);glyph=new Array(g.cols*g.rows);
 row=Y.map((y)=>rowOf(y,g));
 noise=[...new Set(row.map((r,i)=>r*g.cols+colOf((i+.5)/N,g)))];
-words=new Map(archCells(g).map(([x,y],i)=>[y*g.cols+x,RULE[i%RULE.length]]));
+spell();
 };
-const rain=(x,y)=>{const tail=g.rows*.7,span=g.rows+tail,head=(clock*(4+7*chance(x))+chance(x+500)*span)%span,d=head-y;return d<0||d>tail?0:Math.pow(1-d/tail,1.6)};
+// Only the light moves down. Letters keep their height.
+const column=(x)=>{const tail=g.rows*.7,span=g.rows+tail,run=clock*(3+4.5*chance(x))+chance(x+500)*span;return{head:run%span,turn:Math.floor(run/span),tail}};
+const fall=(col,y,soft)=>{const d=col.head-y;return d<0||d>col.tail?0:Math.pow(1-d/col.tail,soft)};
 const paint=()=>{
-const{c,w,h}=v,cols=g.cols;light.fill(0);
-for(const k of noise){const x=k%cols,y=(k-x)/cols;light[k]=(.14+.3*rain(x,y))*(1-.42*t)}
-for(let i=0;i<N;i++){const x=colOf((i+.5)/N*(1-t)+X[i]*t,g),k=row[i]*cols+x,b=(.34+.66*rain(x,row[i]))*(1-t)+t;if(b>light[k])light[k]=b}
+const{c,w,h}=v,cols=g.cols,dim=1-.45*t;light.fill(0);glyph.fill('');
+const col=[];for(let x=0;x<cols;x++)col.push(column(x));
+for(const k of noise){const x=k%cols;light[k]=(.14+.3*fall(col[x],(k-x)/cols,1.6))*dim}
+for(let x=0;x<cols;x++){
+const seed=x*17+col[x].turn*101;if(chance(seed)>.3)continue;
+const word=HIDDEN[Math.floor(chance(seed+3)*HIDDEN.length)],top=Math.floor(chance(seed+5)*Math.max(1,g.rows-word.length+1));
+for(let i=0;i<word.length&&top+i<g.rows;i++){const b=fall(col[x],top+i,.55)*(1-.68*t);if(b>.03){const k=(top+i)*cols+x;light[k]=b;glyph[k]=word[i]}}
+}
+const P=LAG[lag];
+for(let i=0;i<N;i++){const x=colOf((i+.5)/N*(1-t)+P[i]*t,g),k=row[i]*cols+x,b=(.2+.34*fall(col[x],row[i],1.6))*(1-t)+t;if(b>light[k]){light[k]=b;if(t>0)glyph[k]=''}}
 c.fillStyle='#000';c.fillRect(0,0,w,h);c.fillStyle='#fff';
 const age=clock-settled;
 for(let k=0;k<light.length;k++){
-let b=light[k];if(!b)continue;
+const b=light[k];if(!b)continue;
 const x=k%cols,y=(k-x)/cols;
-let ch=AZ[Math.floor(chance(k+Math.floor(clock*(1.2+3*chance(k))+chance(k+9)*7)*31)*26)];
+let ch=glyph[k]||AZ[Math.floor(chance(k+Math.floor(clock*(1.2+3*chance(k))+chance(k+9)*7)*31)*26)];
 if(t===1&&words.has(k)&&age>.2+1.6*chance(k+77)){ch=words.get(k);if(ch===' ')continue}
 c.globalAlpha=b;c.fillText(ch,(x+.5)*g.cw,(y+.54)*g.ch);
 }
 c.globalAlpha=1;
 };
+const slide=(to,time)=>{move={from:t,to,time,at:0}};
+let first=true;
+const gather=()=>{if(first)first=false;else pick();show();slide(1,2.6)};
+const step=(dt)=>{
+clock+=dt;
+if(move){move.at+=dt;const k=Math.min(1,move.at/move.time),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;t=move.from+(move.to-move.from)*e;
+if(k===1){t=move.to;move=null;settled=clock;wait=t===1?12:hold?1e9:quick?.35:2.2;quick=false}}
+else{wait-=dt;if(wait<=0){if(t===1)slide(0,1.8);else gather()}}
+};
 const frame=(now)=>{
 raf=0;const dt=Math.min(.1,(now-last)/1000);
-if(dt>=.03||!last){last=now;if(!paused)clock+=dt;
-if(move){const k=Math.min(1,(now-move.start)/2600),e=k<.5?4*k*k*k:1-Math.pow(-2*k+2,3)/2;t=move.from+(to-move.from)*e;if(k===1){t=to;move=null;settled=clock}}
-paint()}
+if(!last){last=now}else if(dt>=.03){last=now;step(dt);paint()}
 wake();
 };
-const wake=()=>{if(!raf&&seen&&!document.hidden&&!(calm.matches||(paused&&!move)))raf=requestAnimationFrame(frame)};
-const mark=()=>{const a=to===1;$('bSeq').setAttribute('aria-pressed',!a);$('bArch').setAttribute('aria-pressed',a);$('axisA').textContent=a?'Previous value: 0':'First value';$('axisB').textContent=a?'Previous value: 1':'Value 900'};
-const go=(next)=>{clearTimeout(timer);to=next;mark();if(calm.matches){t=to;settled=-1e4;paint();return}move={from:t,start:performance.now()};last=0;wake()};
-$('bSeq').addEventListener('click',()=>go(0));
-$('bArch').addEventListener('click',()=>go(1));
-$('bPause').addEventListener('click',()=>{paused=!paused;$('bPause').textContent=paused?'Play':'Pause';$('bPause').setAttribute('aria-pressed',paused);if(paused&&t===1){settled=clock-9;paint()}last=0;wake()});
+const wake=()=>{if(!raf&&seen&&!document.hidden&&!calm.matches&&!paused)raf=requestAnimationFrame(frame)};
+const play=()=>{if(paused){paused=false;$('bPause').textContent='Pause';$('bPause').setAttribute('aria-pressed',false)}last=0;wake()};
+$('bNoise').addEventListener('click',()=>{hold=true;$('axisA').textContent='In sequence';if(calm.matches){t=0;paint();return}if(t>0)slide(0,1.6);else{move=null;wait=1e9}play()});
+$('bFrame').addEventListener('click',()=>{hold=false;if(calm.matches){t=1;pick();show();paint();return}if(t>.02)slide(0,.9),wait=0;else{move=null;first=false;gather()}quick=t>.02;play()});
+$('bPause').addEventListener('click',()=>{if(paused)return play();paused=true;$('bPause').textContent='Play';$('bPause').setAttribute('aria-pressed',true)});
 if(calm.matches)$('bPause').hidden=true;
 document.querySelectorAll('a[href^="#"]').forEach((a)=>a.addEventListener('click',(e)=>{e.preventDefault();$(a.getAttribute('href').slice(1)).scrollIntoView({behavior:calm.matches?'auto':'smooth'})}));
 const size=new ResizeObserver(()=>{layout();paint()});size.observe(canvas);
 const sight=new IntersectionObserver((e)=>{seen=e[0].isIntersecting;last=0;wake()});sight.observe(canvas);
 document.addEventListener('visibilitychange',()=>{last=0;wake()});
-layout();mark();paint();wake();
-if(!calm.matches)timer=setTimeout(()=>go(1),2600);
+layout();pick();show();if(!calm.matches)$('axisA').textContent='In sequence';paint();wake();
 document.fonts.load('500 19px Jost').then(()=>{layout();paint();redraw.forEach((d)=>d())}).catch(()=>{});
 }
 </script>
