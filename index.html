@@ -69,7 +69,7 @@ a:focus-visible,button:focus-visible{outline:3px solid #0b0b0b;outline-offset:3p
 <div id="top" class="night">
 <header>
 <a href="#top" class="name">Joaquín Díaz</a>
-<nav aria-label="Main"><a href="#frames">Frames</a><a href="#about">About</a></nav>
+<nav aria-label="Main"><a href="drawing-doubt/">Drawing Doubt</a><a href="#frames">Frames</a><a href="#about">About</a></nav>
 </header>
 <h1>The Order of Chaos</h1>
 <div class="field"><canvas id="field" role="img" aria-label="Nine hundred letters that look like noise. When the frame changes they form arches and spell a short sentence, which is also written below."></canvas></div>
@@ -107,9 +107,21 @@ a:focus-visible,button:focus-visible{outline:3px solid #0b0b0b;outline-offset:3p
 </section>
 
 
+<style>
+.essay{display:block;color:inherit;text-decoration:none}
+.essay img{display:block;width:100%;height:auto;max-height:78vh;object-fit:cover}
+.essay div{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:12px 40px;align-items:end;padding:36px 40px 72px}
+.essay h2{margin:0;font-weight:500;font-size:clamp(44px,7vw,104px);line-height:.95;letter-spacing:-.03em}
+.essay p{margin:0;font-size:20px;max-width:520px}
+.essay span{text-decoration:underline;text-underline-offset:4px;text-decoration-thickness:1px}
+@media(max-width:700px){.essay div{padding:28px 20px 56px}}
+.essay:hover span{text-decoration-thickness:3px}
+</style>
+<a class="essay" href="drawing-doubt/"><img src="drawing-doubt/journey.jpg" width="1600" height="1000" loading="lazy" alt="One room made of five vertical strips: pencil, paper collage, digital collage, 3D model and AI image."><div><h2>Drawing Doubt</h2><p>How an idea travels from the brain to the hand, and from the hand to the machine. <span>Read the essay</span></p></div></a>
+
 <footer id="about" style="border-top: 1px solid #0b0b0b; padding: 64px 40px 56px; display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 40px">
-<p style="margin: 0; font-weight: 500; font-size: 32px; line-height: 1.15">Joaquín Díaz is a Chilean architect based in Hasselt, Belgium.</p>
-<p style="margin: 0">He studies how architects find order in something that does not have it yet, from the first uncertain drawing to the finished building. He holds an MSc in Adaptive Reuse from Hasselt University.</p>
+<p style="margin: 0; font-weight: 500; font-size: 32px; line-height: 1.15">Joaquín Díaz is an architect.</p>
+<p style="margin: 0">He studies how architects find order in something that does not have it yet, from the first uncertain drawing to the finished building.</p>
 <div>
 <a href="#top" style="padding: 10px 0; display: inline-block; text-decoration: underline; text-underline-offset: 4px">Back to the arch</a>
 </div>
